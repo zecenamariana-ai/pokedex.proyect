@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pokédex (1 archivo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+/* ====== Base ====== */
+:root{
+  --bg:#0f172a;          /* azul pizarra */
+  --card:#111827;        /* gris carbón */
+  --muted:#94a3b8;       /* texto apagado */
+  --text:#e5e7eb;        /* texto principal */
+  --accent:#f59e0b;      /* dorado para acentos */
+  --ok:#22c55e;          /* verde */
+  --danger:#ef4444;      /* rojo */
+  --radius:16px;
+  --shadow:0 10px 20px rgba(0,0,0,.25);
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color:var(--text);
+  background: radial-gradient(1200px 600px at 20% -10%, rgba(245,158,11,.15), transparent 60%),
+              var(--bg);
+}
+
+/* ====== Layout (BEM) ====== */
+.app{display:flex; flex-direction:column; min-height:100vh}
+.header{
+  position:sticky; top:0; z-index:10;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:1rem; padding:1rem 1.25rem; backdrop-filter: blur(6px);
+  background: rgba(17,24,39,.6); border-bottom:1px solid rgba(148,163,184,.15);
+}
+.header__brand{display:flex; align-items:center; gap:.75rem}
+.header__logo{width:32px; height:32px; image-rendering: pixelated}
+.header__title{margin:0; font-size:1.5rem; letter-spacing:.5px}
+
+.controls{display:flex; align-items:center; gap:.75rem}
+.controls__search-label{position:absolute; left:-9999px}
+.controls__search-input{
+  width:18rem; max-width:60vw;
+  padding:.65rem .9rem; border-radius:999px; border:1px solid rgba(148,163,184,.3);
+  background:#0b1220; color:var(--text); outline:none;
+}
+.controls__search-input::placeholder{color:var(--muted)}
+.controls__fav-toggle{
+  border:none; border-radius:999px; padding:.6rem .85rem; cursor:pointer;
+  background:rgba(245,158,11,.15); color:var(--accent); font-size:1.05rem; box-shadow:var(--shadow);
+}
+
+.content{width:100%; max-width:1200px; margin:0 auto; padding:1rem 1rem 3rem}
+
+/* ====== Listado ====== */
+.pokemon-list__title{margin:1rem 0; font-size:1.25rem; color:var(--muted)}
+.pokemon-list__grid{
+  display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:1rem;
+}
+@media (min-width:640px){
+  .pokemon-list__grid{grid-template-columns: repeat(3, minmax(0,1fr));}
+}
+@media (min-width:1024px){
+  .pokemon-list__grid{grid-template-columns: repeat(4, minmax(0,1fr));}
+}
+
+/* ====== Tarjeta ====== */
+.poke-card{
+  position:relative; overflow:hidden; border-radius:var(--radius);
+  background:linear-gradient(180deg, rgba(148,163,184,.08), rgba(148,163,184,.02));
+  border:1px solid rgba(148,163,184,.15);
+  box-shadow:var(--shadow);
+  transition: transform .12s ease;
+}
+.poke-card:hover{ transform: translateY(-2px); }
+.poke-card__media{
+  height:140px; background: radial-gradient(200px 100px at 50% 10%, rgba(245,158,11,.15), transparent 60%);
+  display:flex; align-items:center; justify-content:center;
+}
+.poke-card__body{ padding:.75rem .85rem 1rem; }
+.poke-card__id{ font-size:.8rem; color:var(--muted) }
+.poke-card__name{ margin:.25rem 0 .5rem; font-size:1.1rem }
+.poke-card__types{ display:flex; gap:.4rem; flex-wrap:wrap }
+
+.poke-card__fav-btn{
+  position:absolute; top:.6rem; right:.6rem;
+  border:none; background:rgba(245,158,11,.15); color:var(--accent);
+  border-radius:999px; padding:.35rem .55rem; cursor:pointer; box-shadow:var(--shadow);
+}
+
+.poke-card--skeleton .poke-card__media{ background:linear-gradient(90deg, #202a3a, #162033, #202a3a);
+  background-size:200% 100%; animation: shimmer 1.2s infinite; }
+.poke-card--skeleton .poke-card__name,
+.poke-card--skeleton .poke-card__id{ color:rgba(229,231,235,.4) }
+@keyframes shimmer{0%{background-position:0 0}100%{background-position:100% 0}}
+
+.type-badge{
+  padding:.2rem .5rem; border-radius:999px; font-size:.75rem;
+  background:#0b1220; border:1px solid rgba(148,163,184,.2); color:var(--muted);
+}
+
+/* ====== Modal ====== */
+.modal{
+  width:min(960px, 96vw);
+  border:none; border-radius:var(--radius);
+  background:linear-gradient(180deg, rgba(17,24,39,.98), rgba(17,24,39,.92));
+  color:var(--text); box-shadow:var(--shadow); padding:0;
+}
+.modal::backdrop{background:rgba(0,0,0,.55)}
+
+.modal__close{
+  position:absolute; top:.6rem; right:.6rem; z-index:1;
+  border:none; border-radius:999px; padding:.45rem .65rem; cursor:pointer;
+  background:rgba(148,163,184,.2); color:var(--text);
+}
+.modal__content{
+  display:grid; grid-template-columns:1fr; gap:1rem; padding:1rem;
+}
+@media (min-width:768px){
+  .modal__content{ grid-template-columns: 1fr 1.2fr; padding:1.25rem 1.5rem 1.5rem; }
+}
+.modal__media{ min-height:220px; background: radial-gradient(300px 120px at 50% 0%, rgba(245,158,11,.15), transparent 60%); }
+.modal__title{ margin:.25rem 0 .25rem; font-size:1.35rem }
+.modal__subtitle{ margin:.25rem 0 1rem; color:var(--muted) }
+.stats{ list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(2,1fr); gap:.5rem }
+.stats__item{ display:flex; align-items:center; justify-content:space-between; padding:.5rem .65rem; border-radius:.6rem;
+  background:#0b1220; border:1px solid rgba(148,163,184,.15) }
+.stats__label{ color:var(--muted) }
+
+  </style>
+</head>
+<body class="app">
+  <header class="header">
+    <div class="header__brand">
+      <img class="header__logo" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="Poké Ball" />
+      <h1 class="header__title">Pokédex</h1>
+    </div>
+    <div class="controls">
+      <label class="controls__search-label" for="search">Buscar</label>
+      <input id="search" class="controls__search-input" type="search" placeholder="Nombre o #id" />
+      <button class="controls__fav-toggle" aria-pressed="false" title="Ver favoritos">★</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="pokemon-list" aria-live="polite">
+      <h2 class="pokemon-list__title">Pokémon</h2>
+      <div class="pokemon-list__grid"></div>
+    </section>
+  </main>
+
+  <dialog class="modal" id="detailModal">
+    <button class="modal__close" aria-label="Cerrar">✕</button>
+    <div class="modal__content">
+      <div class="modal__media"></div>
+      <div class="modal__info">
+        <h3 class="modal__title">Nombre</h3>
+        <p class="modal__subtitle">Tipos, altura, peso…</p>
+        <ul class="stats"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+
+// === Paso II: Consumir PokeAPI con fetch y renderizar en el DOM ===
+
+const API_LIST = 'https://pokeapi.co/api/v2/pokemon?limit=151'; // Kanto para empezar
+const $grid = document.querySelector('.pokemon-list__grid');
+const $search = document.querySelector('#search');
+const $modal = document.querySelector('#detailModal');
+const $modalClose = $modal.querySelector('.modal__close');
+
+let POKEMON = []; // memoria en JS
+let FILTERED = [];
+
+// Utilidades
+const pad = (n) => String(n).padStart(3, '0');
+const el = (html) => {
+  const template = document.createElement('template');
+  template.innerHTML = html.trim();
+  return template.content.firstElementChild;
+};
+
+// Mapea tipos a un pequeño color de fondo para el badge (opcional)
+const TYPE_BG = {
+  grass:'#166534', fire:'#7f1d1d', water:'#0c4a6e', bug:'#3f6212', normal:'#374151',
+  poison:'#5b21b6', electric:'#713f12', ground:'#4d3d1a', fairy:'#6b21a8', fighting:'#7c2d12',
+  psychic:'#581c87', rock:'#3f3f46', ghost:'#1f2937', ice:'#164e63', dragon:'#4c1d95',
+  dark:'#111827', steel:'#1f2937', flying:'#1e3a8a'
+};
+
+function typeBadge(t){
+  const bg = TYPE_BG[t] || '#0b1220';
+  return `<span class="type-badge" style="background:${bg}; border-color: rgba(255,255,255,.18)">${t}</span>`;
+}
+
+// Crea una tarjeta
+function cardTemplate(p){
+  const types = p.types.map(t=>t.type.name);
+  const img = p.sprites?.other?.['official-artwork']?.front_default || p.sprites?.front_default || '';
+  return el(`
+    <article class="poke-card" data-id="${p.id}">
+      <div class="poke-card__media">
+        ${img ? `<img src="${img}" alt="${p.name}" style="height:120px; image-rendering:pixelated;">` : ''}
+      </div>
+      <div class="poke-card__body">
+        <span class="poke-card__id">#${pad(p.id)}</span>
+        <h3 class="poke-card__name">${capitalize(p.name)}</h3>
+        <div class="poke-card__types">
+          ${types.map(typeBadge).join('')}
+        </div>
+      </div>
+      <button class="poke-card__fav-btn" aria-label="Agregar a favoritos" title="Favorito">☆</button>
+    </article>
+  `);
+}
+
+// Capitaliza nombre
+function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+// Render
+function render(list){
+  $grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  list.forEach(p => {
+    const $c = cardTemplate(p);
+    // Abrir modal con detalle
+    $c.addEventListener('click', (ev)=>{
+      // Evita que el botón de favorito (que añadiremos en el Paso IV) abra el modal
+      if(ev.target.closest('.poke-card__fav-btn')) return;
+      openDetail(p);
+    });
+    frag.appendChild($c);
+  });
+  $grid.appendChild(frag);
+}
+
+// Modal detalle
+function openDetail(p){
+  const img = p.sprites?.other?.['official-artwork']?.front_default || p.sprites?.front_default || '';
+  $modal.querySelector('.modal__media').innerHTML = img ? `<img src="${img}" alt="${p.name}" style="max-height:260px;display:block;margin:auto; image-rendering:pixelated;">` : '';
+  $modal.querySelector('.modal__title').textContent = `${capitalize(p.name)}  #${pad(p.id)}`;
+  const types = p.types.map(t=>t.type.name);
+  const height = (p.height/10).toFixed(1); // m
+  const weight = (p.weight/10).toFixed(1); // kg
+  $modal.querySelector('.modal__subtitle').innerHTML = `${types.map(t=>typeBadge(t)).join(' ')} &nbsp; • &nbsp; Altura ${height} m • Peso ${weight} kg`;
+
+  const statsMap = {};
+  p.stats.forEach(s=> statsMap[s.stat.name] = s.base_stat);
+  const rows = [
+    ['HP', statsMap['hp']],
+    ['ATK', statsMap['attack']],
+    ['DEF', statsMap['defense']],
+    ['SPA', statsMap['special-attack']],
+    ['SPD', statsMap['special-defense']],
+    ['VEL', statsMap['speed']]
+  ].map(([k,v])=> `<li class="stats__item"><span class="stats__label">${k}</span><span class="stats__value">${v}</span></li>`).join('');
+
+  $modal.querySelector('.stats').innerHTML = rows;
+
+  if(typeof $modal.showModal === 'function'){
+    $modal.showModal();
+  }else{
+    // fallback simple
+    $modal.setAttribute('open','');
+  }
+}
+$modalClose.addEventListener('click', ()=> $modal.close());
+$modal.addEventListener('click', (e)=>{
+  // cerrar si clic fuera del contenido
+  const rect = $modal.querySelector('.modal__content').getBoundingClientRect();
+  const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  if(!inside) $modal.close();
+});
+
+// Búsqueda por nombre o id
+$search.addEventListener('input', (e)=>{
+  const q = e.target.value.trim().toLowerCase();
+  if(!q){ render(POKEMON); return; }
+  FILTERED = POKEMON.filter(p=> p.name.includes(q) || String(p.id) === q || String(p.id).padStart(3,'0') === q);
+  render(FILTERED);
+});
+
+// Carga inicial
+async function load(){
+  try{
+    // 1) Trae la lista (con URLs a cada Pokémon)
+    const listResp = await fetch(API_LIST);
+    const listData = await listResp.json();
+    // 2) Pide en paralelo el detalle de cada Pokémon
+    const detailPromises = listData.results.map(item => fetch(item.url).then(r=>r.json()));
+    POKEMON = await Promise.all(detailPromises);
+    // 3) Ordena por id y renderiza
+    POKEMON.sort((a,b)=> a.id - b.id);
+    render(POKEMON);
+  }catch(err){
+    console.error(err);
+    $grid.innerHTML = `<p style="color:#fca5a5">Error al cargar Pokémon. Revisa tu internet e intenta de nuevo.</p>`;
+  }
+}
+
+load();
+console.log('Pokédex: Paso II listo');
+// === Paso IV: Favoritos con localStorage ===
+const FAVORITES_KEY = 'pokedex_favs';
+
+// Cargar favoritos guardados
+let FAVORITES = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
+
+// Actualizar el botón de favorito según si está guardado
+function updateFavButton(btn, id){
+  if(FAVORITES.includes(id)){
+    btn.textContent = '★'; // lleno
+    btn.setAttribute('aria-pressed','true');
+  }else{
+    btn.textContent = '☆'; // vacío
+    btn.setAttribute('aria-pressed','false');
+  }
+}
+
+// Escuchar clicks en las tarjetas para favoritos
+function attachFavEvents(){
+  document.querySelectorAll('.poke-card__fav-btn').forEach(btn=>{
+    const id = parseInt(btn.closest('.poke-card').dataset.id,10);
+    updateFavButton(btn,id);
+    btn.addEventListener('click',(ev)=>{
+      ev.stopPropagation(); // evitar que abra modal
+      if(FAVORITES.includes(id)){
+        FAVORITES = FAVORITES.filter(x=>x!==id);
+      }else{
+        FAVORITES.push(id);
+      }
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(FAVORITES));
+      updateFavButton(btn,id);
+    });
+  });
+}
+
+// Modificar render para que ponga eventos de favoritos
+const _render = render;
+render = function(list){
+  _render(list);
+  attachFavEvents();
+};
+// === Botón superior para ver solo favoritos ===
+const $favToggle = document.querySelector('.controls__fav-toggle');
+let showingFavs = false;
+
+$favToggle.addEventListener('click', ()=>{
+  showingFavs = !showingFavs;
+  $favToggle.setAttribute('aria-pressed', showingFavs);
+  if(showingFavs){
+    const favList = POKEMON.filter(p => FAVORITES.includes(p.id));
+    render(favList);
+  }else{
+    render(POKEMON);
+  }
+});
+
+// Re-render si estamos en "solo favoritos" y cambias una estrella
+// (añádelo dentro de tu attachFavEvents después de guardar en localStorage)
+if (showingFavs) {
+  const favList = POKEMON.filter(p => FAVORITES.includes(p.id));
+  render(favList);
+}
+
+// Conectar la búsqueda con el modo favoritos
+$search.addEventListener('input', (e)=>{
+  const q = e.target.value.trim().toLowerCase();
+  const base = showingFavs ? POKEMON.filter(p => FAVORITES.includes(p.id)) : POKEMON;
+  if(!q){ render(base); return; }
+  const list = base.filter(p=> p.name.includes(q) || String(p.id) === q || String(p.id).padStart(3,'0') === q);
+  render(list);
+});
+
+  </script>
+</body>
+</html>
